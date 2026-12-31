@@ -1,2 +1,176 @@
-Cinematic Movie Look
-Transform this photo into a cinematic movie-style photograph. Add professional color grading, natural lighting, realistic shadows, detailed background and a beautiful film look. Preserve the original face and identity.
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>World Prompts Hub</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 20px; }
+    .container { max-width: 960px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 24px; }
+    header h1 { font-size: 2rem; margin-bottom: 6px; }
+    header p { color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; justify-content: center; }
+    input {
+      flex: 1 1 260px; max-width: 420px; padding: 10px 14px;
+      border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-size: 1rem;
+    }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 24px; }
+    .btn {
+      padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); cursor: pointer; font-size: 0.9rem;
+    }
+    .btn.active, .btn:hover { background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 600; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .tag { font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; }
+    .card h3 { font-size: 1.1rem; }
+    .prompt-box {
+      background: #0b1220; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; font-size: 0.92rem; line-height: 1.45; color: #e2e8f0;
+    }
+    .copy-btn {
+      align-self: flex-start; padding: 7px 12px; border-radius: 8px;
+      border: none; background: var(--accent); color: #0f172a; font-weight: 600; cursor: pointer;
+    }
+    .add-box {
+      margin-top: 32px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px;
+    }
+    .add-box h2 { font-size: 1.2rem; margin-bottom: 12px; }
+    .form-grid { display: grid; gap: 10px; }
+    select, textarea {
+      width: 100%; padding: 10px; border-radius: 10px;
+      border: 1px solid var(--border); background: #0b1220; color: var(--text);
+    }
+    textarea { min-height: 80px; resize: vertical; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>World Prompts Hub</h1>
+      <p>Search, filter, copy, and save prompts from around the world</p>
+    </header>
+
+    <div class="controls">
+      <input id="searchInput" type="text" placeholder="Search prompts (e.g. coding, study, image)..." />
+    </div>
+
+    <div class="filters" id="filters"></div>
+    <div class="grid" id="promptsGrid"></div>
+
+    <section class="add-box">
+      <h2>Add Your Own Prompt (Saved in Browser)</h2>
+      <div class="form-grid">
+        <input id="titleInput" type="text" placeholder="Prompt title" />
+        <select id="categoryInput">
+          <option value="Study">Study</option>
+          <option value="Coding">Coding</option>
+          <option value="Image">Image</option>
+          <option value="Writing">Writing</option>
+          <option value="Business">Business</option>
+        </select>
+        <textarea id="textInput" placeholder="Write the prompt here..."></textarea>
+        <button class="copy-btn" id="addBtn" type="button">Save Prompt</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const defaultPrompts = [
+      { title: "Cinematic Movie Look", category: "Image", text: "Transform this photo into a cinematic movie-style photograph. Add professional color grading, natural lighting, realistic shadows, detailed background and a beautiful film look. Preserve the original face and identity." },
+      { title: "Exam Revision Cheat Sheet", category: "Study", text: "Summarize this chapter into high-yield bullet points, key definitions, and 5 likely exam questions with short answers." },
+      { title: "Bug Hunter & Fixer", category: "Coding", text: "Act as a senior engineer. Find the root cause of this error, explain it simply, and give the cleanest fix." },
+      { title: "Cinematic Poster Concept", category: "Image", text: "Ultra-detailed editorial poster, dramatic rim lighting, 35mm lens, shallow depth of field, clean composition, 8k." },
+      { title: "Sharp Cold Email", category: "Writing", text: "Write a concise 4-sentence outreach email with a clear value proposition and a low-friction call to action." },
+      { title: "Customer Pain Points", category: "Business", text: "List the top 7 recurring frustrations of small shop owners and suggest one practical software feature for each." }
+    ];
+
+    const STORAGE_KEY = "world_prompts_hub_v2";
+    let prompts = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || defaultPrompts;
+    let activeCategory = "All";
+
+    const categories = ["All", "Study", "Coding", "Image", "Writing", "Business"];
+    const filtersEl = document.getElementById("filters");
+    const gridEl = document.getElementById("promptsGrid");
+    const searchEl = document.getElementById("searchInput");
+
+    function savePrompts() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(prompts));
+    }
+
+    function renderFilters() {
+      filtersEl.innerHTML = "";
+      categories.forEach(cat => {
+        const btn = document.createElement("button");
+        btn.className = "btn" + (cat === activeCategory ? " active" : "");
+        btn.textContent = cat;
+        btn.onclick = () => { activeCategory = cat; renderFilters(); renderPrompts(); };
+        filtersEl.appendChild(btn);
+      });
+    }
+
+    function renderPrompts() {
+      const q = searchEl.value.trim().toLowerCase();
+      const filtered = prompts.filter(p => {
+        const matchCat = activeCategory === "All" || p.category === activeCategory;
+        const matchText = p.title.toLowerCase().includes(q) || p.text.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
+        return matchCat && matchText;
+      });
+
+      gridEl.innerHTML = filtered.length ? "" : "<p>No prompts match your search.</p>";
+      filtered.forEach(p => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <div class="tag">${p.category}</div>
+          <h3>${escapeHtml(p.title)}</h3>
+          <div class="prompt-box">${escapeHtml(p.text)}</div>
+          <button class="copy-btn" type="button">Copy Prompt</button>
+        `;
+        const copyBtn = card.querySelector(".copy-btn");
+        copyBtn.onclick = async () => {
+          await navigator.clipboard.writeText(p.text);
+          copyBtn.textContent = "Copied!";
+          setTimeout(() => copyBtn.textContent = "Copy Prompt", 1400);
+        };
+        gridEl.appendChild(card);
+      });
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    document.getElementById("addBtn").onclick = () => {
+      const title = document.getElementById("titleInput").value.trim();
+      const category = document.getElementById("categoryInput").value;
+      const text = document.getElementById("textInput").value.trim();
+      if (!title || !text) return;
+      prompts.unshift({ title, category, text });
+      savePrompts();
+      document.getElementById("titleInput").value = "";
+      document.getElementById("textInput").value = "";
+      renderPrompts();
+    };
+
+    searchEl.oninput = renderPrompts;
+    renderFilters();
+    renderPrompts();
+  </script>
+</body>
+</html>
